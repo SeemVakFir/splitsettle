@@ -349,7 +349,7 @@ async function doContribute() {
   const amount = ethers.parseUnits($("inpAmount").value || "0", DECIMALS);
   if (amount <= 0n) throw new Error("Enter an amount above zero.");
   const token = new ethers.Contract(TUSD8, ERC20_ABI, signer);
-  const allowance = await token.allowance(account, contractAddr);
+  const allowance = await tokenRO().allowance(account, contractAddr);
   if (allowance < amount) {
     const atx = await token.approve(contractAddr, amount);
     log("approve sent: " + atx.hash);
