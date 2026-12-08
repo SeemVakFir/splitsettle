@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SplitSettle — split the bill, settle on-chain (Aevum Testnet)</title>
+<style>
+  :root { --bg:#0f1115; --card:#181c23; --line:#2a2f3a; --txt:#e8eaf0; --mut:#9aa3b2; --acc:#4f8cff; --ok:#35c26e; --warn:#e0a63c; --err:#e05c5c; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--txt); }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 20px 16px 60px; }
+  h1 { font-size: 26px; margin: 8px 0 2px; }
+  h2 { font-size: 17px; margin: 0 0 10px; }
+  .sub { color: var(--mut); margin: 0 0 16px; }
+  .card { background: var(--card); border:1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+  label { display:block; font-size: 13px; color: var(--mut); margin: 10px 0 4px; }
+  input, button { font-size: 15px; border-radius: 8px; }
+  input { width: 100%; padding: 9px 10px; background:#10131a; border:1px solid var(--line); color: var(--txt); }
+  input[readonly] { color: var(--mut); }
+  button { padding: 9px 16px; border: 1px solid var(--acc); background: var(--acc); color: #fff; cursor: pointer; margin-top: 12px; }
+  button.secondary { background: transparent; color: var(--acc); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .row { display:flex; gap: 12px; flex-wrap: wrap; }
+  .row > div { flex: 1 1 200px; }
+  .pill { display:inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; border:1px solid var(--line); color: var(--mut); }
+  .pill.ok { color: var(--ok); border-color: var(--ok); }
+  .pill.warn { color: var(--warn); border-color: var(--warn); }
+  .pill.err { color: var(--err); border-color: var(--err); }
+  .bar { height: 10px; background:#10131a; border:1px solid var(--line); border-radius: 999px; overflow: hidden; margin-top: 6px; }
+  .bar > div { height: 100%; background: var(--ok); width: 0%; transition: width .3s; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  td { padding: 5px 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  td.k { color: var(--mut); width: 150px; }
+  .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; word-break: break-all; }
+  a { color: var(--acc); }
+  #log { font-size: 13px; white-space: pre-wrap; word-break: break-word; max-height: 220px; overflow-y: auto; }
+  .splititem { padding: 8px 10px; border:1px solid var(--line); border-radius: 8px; margin-top: 8px; cursor: pointer; }
+  .splititem:hover { border-color: var(--acc); }
+  .note { font-size: 13px; color: var(--mut); }
+  .banner { border:1px solid var(--warn); color: var(--warn); border-radius: 8px; padding: 10px 12px; font-size: 14px; margin-bottom: 16px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>SplitSettle</h1>
+  <p class="sub">Split the bill, settle on-chain. Group split-payment escrow for <b>tUSD8</b> on
+  <b>QDay Aevum Testnet</b> (chain 44005). Funds release to the payee only when a split is fully
+  funded — otherwise every contributor refunds in full after the deadline. No admin key, no fees.</p>
+
+  <div id="noContract" class="banner" style="display:none">
+    The SplitSettle contract address is not set yet. After deployment, paste the address in
+    “Contract settings” below (or open this page with <span class="mono">?contract=0x…</span>).
+    Browsing and the payee-name lookup need a contract address; creating and funding splits
+    additionally need a connected wallet.
+  </div>
+
+  <div class="card">
+    <h2>Wallet</h2>
+    <div class="row">
+      <div>
+        <span id="walletState" class="pill">not connected — read-only mode</span>
+        <div class="note" style="margin-top:8px">Account: <span id="account" class="mono">—</span></div>
+        <div class="note">Your tUSD8 balance: <span id="myBalance">—</span></div>
+        <div class="note">Your registered payee name: <span id="myName">—</span></div>
+      </div>
+      <div style="flex:0 1 220px">
+        <button id="btnConnect" style="margin-top:0">Connect wallet</button>
+        <div class="note" style="margin-top:8px">Viewing splits works without a wallet.
+        Get test tokens from <a href="https://faucet.qday.info" target="_blank" rel="noopener">faucet.qday.info</a>
+        or the QDay Discord <span class="mono">/faucet</span>.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Contract settings</h2>
+    <label>SplitSettle contract address (Aevum testnet)</label>
+    <input id="cfgContract" placeholder="0x… (set after deployment)">
+    <label>tUSD8 token address</label>
+    <input id="cfgToken" readonly>
+    <button id="btnSaveCfg" class="secondary">Save settings</button>
+    <span class="note">Network: chain 44005 · RPC https://rpc-test.qday.info · Explorer
+    <a href="https://explorer-test.qday.info" target="_blank" rel="noopener">explorer-test.qday.info</a></span>
+  </div>
+
+  <div class="card">
+    <h2>1 · Register your payee name <span class="note">(Confirmation of Payee)</span></h2>
+    <label>Display name for your address</label>
+    <input id="inpName" placeholder="e.g. Warung Senja">
+    <button id="btnRegister">Register name</button>
+    <label style="margin-top:16px">Look up a payee before you pay</label>
+    <div class="row">
+      <div><input id="inpLookup" placeholder="0x… address"></div>
+      <div style="flex:0 1 160px"><button id="btnLookup" class="secondary" style="margin-top:0">Look up</button></div>
+    </div>
+    <div class="note" style="margin-top:8px">Registered name: <b id="lookupResult">—</b></div>
+  </div>
+
+  <div class="card">
+    <h2>2 · Open a split</h2>
+    <label>Payee address (who receives the total when fully funded)</label>
+    <input id="inpPayee" placeholder="0x…">
+    <div class="row">
+      <div>
+        <label>Total amount (tUSD8)</label>
+        <input id="inpTotal" type="number" min="0" step="0.000001" placeholder="100.00">
+      </div>
+      <div>
+        <label>Deadline</label>
+        <input id="inpDeadline" type="datetime-local">
+      </div>
+    </div>
+    <button id="btnCreate">Create split</button>
+    <div class="note" id="createResult" style="margin-top:8px"></div>
+  </div>
+
+  <div class="card">
+    <h2>3 · View &amp; settle a split</h2>
+    <div class="row">
+      <div><label>Split ID</label><input id="inpSplitId" type="number" min="1" step="1" placeholder="1"></div>
+      <div style="flex:0 1 160px"><label>&nbsp;</label><button id="btnLoad" class="secondary" style="margin-top:0">Load split</button></div>
+    </div>
+    <div id="splitView" style="margin-top:12px"></div>
+    <div class="row">
+      <div>
+        <label>Contribute amount (tUSD8)</label>
+        <input id="inpAmount" type="number" min="0" step="0.000001" placeholder="0.00">
+      </div>
+    </div>
+    <button id="btnContribute">Approve + contribute</button>
+    <button id="btnRelease" class="secondary">Release to payee</button>
+    <button id="btnRefund" class="secondary">Refund my share</button>
+    <div class="note" style="margin-top:8px">Release works once a split is fully funded (even after the
+    deadline). Refund works after the deadline while a split is underfunded.</div>
+    <h2 style="margin-top:20px">Recent splits</h2>
+    <div id="recentList"><span class="note">—</span></div>
+  </div>
+
+  <div class="card">
+    <h2>Activity log</h2>
+    <div id="log">Ready.</div>
+  </div>
+
+  <p class="note">SplitSettle is an open-source demo built for the Aevum Builder Challenge #1.
+  Testnet only — tUSD8 has no real-world value. Contract source, tests and docs are in the project repository.</p>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/ethers@6.13.5/dist/ethers.umd.min.js"></script>
+<script>
+"use strict";
+// ---------- Config ----------
+const CHAIN_ID = 44005;
+const RPC_URL = "https://rpc-test.qday.info";
+const EXPLORER = "https://explorer-test.qday.info";
+const TUSD8 = "0x456569838f1d43009A91ebA4263147Afd7233483";
+const DECIMALS = 6;
+
+const SETTLE_ABI = [
+  "function createSplit(address payee, uint256 totalAmount, uint64 deadline) returns (uint256)",
+  "function contribute(uint256 splitId, uint256 amount)",
+  "function release(uint256 splitId)",
+  "function refund(uint256 splitId)",
+  "function registerPayeeName(string name)",
+  "function splits(uint256) view returns (address creator, address payee, uint256 totalAmount, uint256 funded, uint64 deadline, uint8 status)",
+  "function contributions(uint256, address) view returns (uint256)",
+  "function payeeNames(address) view returns (string)",
+  "function remainingOf(uint256) view returns (uint256)",
+  "function nextSplitId() view returns (uint256)",
+  "event SplitCreated(uint256 indexed splitId, address indexed creator, address indexed payee, uint256 totalAmount, uint64 deadline)",
+  "event Contributed(uint256 indexed splitId, address indexed contributor, uint256 amount, uint256 fundedTotal)",
+  "event Released(uint256 indexed splitId, address indexed payee, uint256 amount)",
+  "event Refunded(uint256 indexed splitId, address indexed contributor, uint256 amount)"
+];
+const ERC20_ABI = [
+  "function balanceOf(address) view returns (uint256)",
+  "function allowance(address owner, address spender) view returns (uint256)",
+  "function approve(address spender, uint256 amount) returns (bool)",
+  "function decimals() view returns (uint8)",
+  "function symbol() view returns (string)"
+];
+const STATUS = ["Open", "Released", "Expired"];
+
+// ---------- State ----------
+let contractAddr = new URLSearchParams(location.search).get("contract")
+  || localStorage.getItem("splitsettle.contract") || "";
+let readProvider = new ethers.JsonRpcProvider(RPC_URL);
+let walletProvider = null, signer = null, account = null;
+
+const $ = (id) => document.getElementById(id);
+const fmt = (bn) => Number(ethers.formatUnits(bn, DECIMALS)).toLocaleString(undefined, { maximumFractionDigits: 6 });
+const short = (a) => a ? a.slice(0, 6) + "…" + a.slice(-4) : "—";
+const txLink = (h) => `<a href="${EXPLORER}/tx/${h}" target="_blank" rel="noopener">${short(h)}</a>`;
+const addrLink = (a) => `<a href="${EXPLORER}/address/${a}" target="_blank" rel="noopener">${short(a)}</a>`;
+
+function log(msg) {
+  const el = $("log");
+  el.textContent = (el.textContent === "Ready." ? "" : el.textContent + "\n") + msg;
+  el.scrollTop = el.scrollHeight;
+}
+function settleRO() {
+  if (!contractAddr) return null;
+  return new ethers.Contract(contractAddr, SETTLE_ABI, readProvider);
+}
+function tokenRO() { return new ethers.Contract(TUSD8, ERC20_ABI, readProvider); }
+async function settleRW() {
+  if (!signer) throw new Error("Connect a wallet first.");
+  return new ethers.Contract(contractAddr, SETTLE_ABI, signer);
+}
+function requireContract() {
+  if (!contractAddr) throw new Error("Set the SplitSettle contract address in Contract settings first.");
+}
+
+// ---------- Wallet ----------
+async function ensureChain() {
+  const net = await walletProvider.getNetwork();
+  if (Number(net.chainId) === CHAIN_ID) return;
+  try {
+    await window.ethereum.request({
+      method: "wallet_switchEthereumChain",
+      params: [{ chainId: "0x" + CHAIN_ID.toString(16) }]
+    });
+  } catch (e) {
+    if (e.code === 4902 || /unrecognized/i.test(e.message || "")) {
+      await window.ethereum.request({
+        method: "wallet_addEthereumChain",
+        params: [{
+          chainId: "0x" + CHAIN_ID.toString(16),
+          chainName: "QDay Aevum Testnet",
+          nativeCurrency: { name: "tQDAY", symbol: "tQDAY", decimals: 18 },
+          rpcUrls: [RPC_URL],
+          blockExplorerUrls: [EXPLORER]
+        }]
+      });
+    } else throw e;
+  }
+}
+
+async function connect() {
+  if (!window.ethereum) { alert("No EVM wallet found. Install MetaMask or open this page in a wallet browser. Read-only viewing still works."); return; }
+  walletProvider = new ethers.BrowserProvider(window.ethereum);
+  await walletProvider.send("eth_requestAccounts", []);
+  await ensureChain();
+  signer = await walletProvider.getSigner();
+  account = await signer.getAddress();
+  $("account").textContent = account;
+  const st = $("walletState");
+  st.textContent = "connected · Aevum testnet (44005)";
+  st.className = "pill ok";
+  log("Wallet connected: " + account);
+  refreshMine();
+}
+
+async function refreshMine() {
+  try {
+    if (account) {
+      $("myBalance").textContent = fmt(await tokenRO().balanceOf(account)) + " tUSD8";
+      const s = settleRO();
+      if (s) $("myName").textContent = (await s.payeeNames(account)) || "(none)";
+    }
+  } catch (e) { /* read-only display only */ }
+}
+
+// ---------- Actions ----------
+async function doRegister() {
+  requireContract();
+  const name = $("inpName").value.trim();
+  if (!name) throw new Error("Enter a name first.");
+  const c = await settleRW();
+  const tx = await c.registerPayeeName(name);
+  log("registerPayeeName sent: " + tx.hash);
+  await tx.wait();
+  log("Name registered ✓ tx " + tx.hash);
+  refreshMine();
+}
+
+async function doLookup() {
+  requireContract();
+  const a = $("inpLookup").value.trim();
+  if (!ethers.isAddress(a)) throw new Error("Enter a valid address.");
+  const name = await settleRO().payeeNames(a);
+  $("lookupResult").textContent = name ? `"${name}"` : "(no name registered — be careful)";
+}
+
+async function doCreate() {
+  requireContract();
+  const payee = $("inpPayee").value.trim();
+  if (!ethers.isAddress(payee)) throw new Error("Enter a valid payee address.");
+  const total = ethers.parseUnits($("inpTotal").value || "0", DECIMALS);
+  if (total <= 0n) throw new Error("Enter a total above zero.");
+  const dl = $("inpDeadline").value;
+  if (!dl) throw new Error("Pick a deadline.");
+  const deadline = Math.floor(new Date(dl).getTime() / 1000);
+  if (deadline <= Math.floor(Date.now() / 1000)) throw new Error("Deadline must be in the future.");
+  const c = await settleRW();
+  const tx = await c.createSplit(payee, total, deadline);
+  log("createSplit sent: " + tx.hash);
+  const rc = await tx.wait();
+  let id = null;
+  for (const l of rc.logs) {
+    try {
+      const p = c.interface.parseLog(l);
+      if (p && p.name === "SplitCreated") { id = p.args.splitId; break; }
+    } catch (e) {}
+  }
+  $("createResult").innerHTML = "Split created" + (id !== null ? `: ID <b>${id}</b>` : "") +
+    ` · tx ${txLink(tx.hash)}`;
+  log("Split created ✓ id=" + id + " tx " + tx.hash);
+  if (id !== null) { $("inpSplitId").value = id; loadSplit(); }
+  loadRecent();
+}
+
+let currentSplit = null;
+async function loadSplit() {
+  requireContract();
+  const id = $("inpSplitId").value;
+  if (!id) throw new Error("Enter a split ID.");
+  const s = settleRO();
+  const v = await s.splits(id);
+  if (v.creator === ethers.ZeroAddress) { $("splitView").innerHTML = '<span class="pill err">split not found</span>'; currentSplit = null; return; }
+  const payeeName = await s.payeeNames(v.payee);
+  const remaining = await s.remainingOf(id);
+  const now = Math.floor(Date.now() / 1000);
+  const past = Number(v.deadline) <= now;
+  let statusTxt = STATUS[Number(v.status)];
+  if (Number(v.status) === 0 && past && v.funded < v.totalAmount) statusTxt = "Open — past deadline (refundable)";
+  if (Number(v.status) === 0 && past && v.funded >= v.totalAmount) statusTxt = "Open — fully funded (releasable)";
+  const pct = v.totalAmount > 0n ? Number(v.funded * 10000n / v.totalAmount) / 100 : 0;
+  let mine = "—";
+  if (account) mine = fmt(await s.contributions(id, account)) + " tUSD8";
+  currentSplit = { id, remaining };
+  $("splitView").innerHTML = `
+    <table>
+      <tr><td class="k">Status</td><td><span class="pill ${Number(v.status) === 1 ? "ok" : past && Number(v.status) === 0 ? "warn" : ""}">${statusTxt}</span></td></tr>
+      <tr><td class="k">Creator</td><td class="mono">${addrLink(v.creator)}</td></tr>
+      <tr><td class="k">Payee</td><td class="mono">${addrLink(v.payee)}${payeeName ? ` — <b>"${payeeName}"</b> (registered name)` : " — (no registered name)"}</td></tr>
+      <tr><td class="k">Total</td><td>${fmt(v.totalAmount)} tUSD8</td></tr>
+      <tr><td class="k">Funded</td><td>${fmt(v.funded)} tUSD8 (${pct}%)<div class="bar"><div style="width:${pct}%"></div></div></td></tr>
+      <tr><td class="k">Remaining</td><td>${fmt(remaining)} tUSD8</td></tr>
+      <tr><td class="k">Deadline</td><td>${new Date(Number(v.deadline) * 1000).toLocaleString()}</td></tr>
+      <tr><td class="k">Your contribution</td><td>${mine}</td></tr>
+    </table>`;
+  if (remaining > 0n) $("inpAmount").value = ethers.formatUnits(remaining, DECIMALS);
+}
+
+async function doContribute() {
+  requireContract();
+  const id = $("inpSplitId").value;
+  if (!id) throw new Error("Load a split first.");
+  const amount = ethers.parseUnits($("inpAmount").value || "0", DECIMALS);
+  if (amount <= 0n) throw new Error("Enter an amount above zero.");
+  const token = new ethers.Contract(TUSD8, ERC20_ABI, signer);
+  const allowance = await token.allowance(account, contractAddr);
+  if (allowance < amount) {
+    const atx = await token.approve(contractAddr, amount);
+    log("approve sent: " + atx.hash);
+    await atx.wait();
+    log("Approved ✓");
+  }
+  const c = await settleRW();
+  const tx = await c.contribute(id, amount);
+  log("contribute sent: " + tx.hash);
+  await tx.wait();
+  log("Contributed ✓ tx " + tx.hash);
+  loadSplit(); refreshMine(); loadRecent();
+}
+
+async function doRelease() {
+  requireContract();
+  const id = $("inpSplitId").value;
+  if (!id) throw new Error("Load a split first.");
+  const c = await settleRW();
+  const tx = await c.release(id);
+  log("release sent: " + tx.hash);
+  await tx.wait();
+  log("Released to payee ✓ tx " + tx.hash);
+  loadSplit(); refreshMine(); loadRecent();
+}
+
+async function doRefund() {
+  requireContract();
+  const id = $("inpSplitId").value;
+  if (!id) throw new Error("Load a split first.");
+  const c = await settleRW();
+  const tx = await c.refund(id);
+  log("refund sent: " + tx.hash);
+  await tx.wait();
+  log("Refunded ✓ tx " + tx.hash);
+  loadSplit(); refreshMine(); loadRecent();
+}
+
+async function loadRecent() {
+  const box = $("recentList");
+  const s = settleRO();
+  if (!s) { box.innerHTML = '<span class="note">Set the contract address to list splits.</span>'; return; }
+  try {
+    const next = Number(await s.nextSplitId());
+    if (next <= 1) { box.innerHTML = '<span class="note">No splits yet.</span>'; return; }
+    let html = "";
+    const from = Math.max(1, next - 20);
+    for (let id = next - 1; id >= from; id--) {
+      const v = await s.splits(id);
+      html += `<div class="splititem" data-id="${id}">#${id} · ${fmt(v.funded)} / ${fmt(v.totalAmount)} tUSD8 · ` +
+        `${STATUS[Number(v.status)]} · payee ${short(v.payee)} · deadline ${new Date(Number(v.deadline) * 1000).toLocaleDateString()}</div>`;
+    }
+    box.innerHTML = html;
+    box.querySelectorAll(".splititem").forEach(el => el.addEventListener("click", () => {
+      $("inpSplitId").value = el.dataset.id;
+      loadSplit().catch(err => log("Error: " + err.message));
+    }));
+  } catch (e) { box.innerHTML = '<span class="note">Could not load splits: ' + e.message + "</span>"; }
+}
+
+// ---------- Wire up ----------
+function guard(fn) {
+  return async () => { try { await fn(); } catch (e) { log("Error: " + (e.shortMessage || e.message)); } };
+}
+$("btnConnect").addEventListener("click", guard(connect));
+$("btnRegister").addEventListener("click", guard(doRegister));
+$("btnLookup").addEventListener("click", guard(doLookup));
+$("btnCreate").addEventListener("click", guard(doCreate));
+$("btnLoad").addEventListener("click", guard(loadSplit));
+$("btnContribute").addEventListener("click", guard(doContribute));
+$("btnRelease").addEventListener("click", guard(doRelease));
+$("btnRefund").addEventListener("click", guard(doRefund));
+$("btnSaveCfg").addEventListener("click", () => {
+  const v = $("cfgContract").value.trim();
+  if (v && !ethers.isAddress(v)) { log("Error: contract address is not a valid address."); return; }
+  contractAddr = v;
+  localStorage.setItem("splitsettle.contract", v);
+  $("noContract").style.display = v ? "none" : "block";
+  log(v ? "Contract address set: " + v : "Contract address cleared.");
+  loadRecent(); refreshMine();
+});
+if (window.ethereum) {
+  window.ethereum.on("accountsChanged", () => location.reload());
+  window.ethereum.on("chainChanged", () => location.reload());
+}
+
+// Default deadline: tomorrow, this time.
+const d = new Date(Date.now() + 24 * 3600 * 1000);
+$("inpDeadline").value = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+$("cfgToken").value = TUSD8;
+$("cfgContract").value = contractAddr;
+$("noContract").style.display = contractAddr ? "none" : "block";
+loadRecent();
+</script>
+</body>
+</html>
