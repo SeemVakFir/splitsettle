@@ -102,11 +102,21 @@ input validation, and the payee-name registry.
 | Register payee name `"arum"` (deployer) | [`0xc97af6…c7357c`](https://explorer-test.qday.info/tx/0xc97af604a531c7a74cf676b6ca69277fa7fe50074afa5228017b6abfa5c7357c) |
 | Split #1 created — 3 tUSD8, payee = wallet #2, deadline 10 Dec 2026 | [`0x4161ce…03785f`](https://explorer-test.qday.info/tx/0x4161ce114ebf9b4750743a3546e34cc57cd5eb6b50fa8e6a5381a89b0b03785f) |
 | Split #1 approve 2 tUSD8 | [`0xb36f26…dc7b80`](https://explorer-test.qday.info/tx/0xb36f26866b0d59a599c107f605b6bcefbd965efacc3f34f3f9404b1b2adc7b80) |
-| Split #1 contribute 2 tUSD8 (deployer) — 1 tUSD8 left for wallet #2 via the UI | [`0xd105f0…6951caf`](https://explorer-test.qday.info/tx/0xd105f021ae477503dbab3ee32eef79af57af5e15ef1efe6e460488acd6951caf) |
+| Split #1 contribute 2 tUSD8 (deployer) — 1 tUSD8 remaining | [`0xd105f0…6951caf`](https://explorer-test.qday.info/tx/0xd105f021ae477503dbab3ee32eef79af57af5e15ef1efe6e460488acd6951caf) |
 | Split #2 created — 1 tUSD8, ~10-minute deadline (refund demo) | [`0x21f12d…ef17b72`](https://explorer-test.qday.info/tx/0x21f12dfdf4897e5bc4a299cb88648a8a8513e6530164a0826e355b564ef17b72) |
 | Split #2 approve 0.4 tUSD8 | [`0x8b2899…fbc524`](https://explorer-test.qday.info/tx/0x8b28995b747dadf1c58d8410a9fb7f9de88a7db72326e76c17cd5e9e9cfbc524) |
 | Split #2 contribute 0.4 tUSD8 (deployer) | [`0xf43ae5…83c703`](https://explorer-test.qday.info/tx/0xf43ae58eaad2bd63068548de333c6e186da0ab653f58c70ae85594b74983c703) |
 | Split #2 refund after deadline — 0.4 tUSD8 back to deployer, split `Expired` | [`0x241a1b…2359f9`](https://explorer-test.qday.info/tx/0x241a1b5a54241cb64c20eb458eab21346d602d3e2245ac414e074dda072359f9) |
+| Split #1 approve final 1 tUSD8 (deployer) | [`0x4cf0dc…cb0169`](https://explorer-test.qday.info/tx/0x4cf0dc752774576ea9749f942abe85ad3be8a62eb7381a291707a2f815cb0169) |
+| Split #1 contribute final 1 tUSD8 (deployer) — fully funded 3/3 | [`0x7fbe04…a81720`](https://explorer-test.qday.info/tx/0x7fbe042f4afcf3a84226a1b66d1a0d855750621f6fddc9a8ae23110d0ca81720) |
+| Split #1 release — 3 tUSD8 paid to wallet #2 (payee), split `Released` | [`0xf87373…cb955c`](https://explorer-test.qday.info/tx/0xf87373be323d9860178684d0162951900b2a8761e2f2f7b5a30d885a16cb955c) |
+
+Note on the Split #1 completion: the final 1 tUSD8 was originally meant to be
+contributed by wallet #2 through the web UI, but that wallet's MetaMask write
+path failed on this chain after repeated attempts (its on-chain nonce stayed 0 —
+no transaction ever left the wallet). The deployer therefore completed the
+funding instead; the release still paid the full 3 tUSD8 to wallet #2 as payee,
+exactly as the contract prescribes.
 
 ## Run it locally
 
