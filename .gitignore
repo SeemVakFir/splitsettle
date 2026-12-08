@@ -1,0 +1,14 @@
+# Foundry
+cache/
+out/
+broadcast/
+
+# Secrets — never commit keys or env files (challenge submission checklist)
+.env
+.env.*
+!.env.example
+*.key
+keystore/
+
+# Deployer keystore password (local only, never commit)
+.deployer-keystore-password
