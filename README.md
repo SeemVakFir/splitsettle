@@ -1,8 +1,9 @@
 # SplitSettle — split the bill, settle on-chain
 
 **Aevum Builder Challenge #1 (QDay) submission.** Contract and UI are complete
-and unit-tested; the only fields pending are the ones that exist only after the
-testnet deployment (contract address, demo tx hashes), marked _TBD_ below.
+and unit-tested, and the contract is **deployed live on Aevum testnet** — address,
+demo transaction hashes and the exact source commit are listed under
+[Network & contracts](#network--contracts) below.
 
 SplitSettle is a group split-payment escrow for the **tUSD8** stablecoin on
 **QDay Aevum Testnet (chain 44005)**. One person opens a split for a bill — a group
@@ -46,7 +47,7 @@ contributors (expired).
 | Real-world utility (15) | Bill splitting / group buying ("patungan") is an everyday payment pattern in Indonesia and everywhere else; the same contract covers shared subscriptions, team purchases and group gifts. |
 | Safety, trust & controls (15) | Funds can only ever reach the named payee (on full funding) or return to their contributor (after expiry). No owner, no upgrade, no fee skim. Exact-amount capping removes the dust-payment footgun the official kit warns about. Confirmation-of-Payee name registry reduces wrong-address payments. |
 | Documentation (10) | This README + [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): problem, architecture diagram, state machine, core workflows, safety properties, tech used. |
-| Demo (10) | Static UI in `docs/` (GitHub Pages-ready) walking register → create → contribute → release/refund against the live testnet deployment, with explorer links for every transaction. Live URL: _TBD after deployment_. |
+| Demo (10) | Static UI in `docs/` (GitHub Pages-ready) walking register → create → contribute → release/refund against the live testnet deployment, with explorer links for every transaction. Live URL: https://seemvakfir.github.io/splitsettle/?contract=0xD53C250963F3FBDBd06F55F909ACd2e11C6c8fd7 |
 
 ## Try the demo
 
@@ -86,7 +87,26 @@ input validation, and the payee-name registry.
 | RPC | `https://rpc-test.qday.info` |
 | Explorer | https://explorer-test.qday.info |
 | tUSD8 | `0x456569838f1d43009A91ebA4263147Afd7233483` (ERC-20, 6 decimals) |
-| SplitSettle | _TBD after deployment — explorer verification is not available yet, so the deployed address + exact commit hash will be listed here, per the starter-kit guidance_ |
+| SplitSettle | [`0xD53C250963F3FBDBd06F55F909ACd2e11C6c8fd7`](https://explorer-test.qday.info/address/0xD53C250963F3FBDBd06F55F909ACd2e11C6c8fd7) — deployed from source commit [`82b7c8a`](https://github.com/SeemVakFir/splitsettle/commit/82b7c8a) (explorer source verification is not available yet, per the starter-kit guidance) |
+| Live demo UI | https://seemvakfir.github.io/splitsettle/?contract=0xD53C250963F3FBDBd06F55F909ACd2e11C6c8fd7 |
+| Deployer (test-only) | `0xc37294b8dBc5592D7Ec9f70f18f5d4ce07868a2e` |
+| Demo wallet #2 (payee) | `0xc6Ce74C3a694f4bF5eDB62F1E265F76B14CdA0F4` |
+
+### Live demo transactions (8 Dec 2026)
+
+| Step | Transaction |
+| --- | --- |
+| Deploy SplitSettle | [`0xeeb222…cf00f0`](https://explorer-test.qday.info/tx/0xeeb222399e1fb5fd7616f1afe1eccdf9ce7eff8a16761f6d4aeff86f8fcf00f0) |
+| Fund demo wallet #2 — 0.05 tQDAY (gas) | [`0x0e3558…524795`](https://explorer-test.qday.info/tx/0x0e3558ce761ee0532d5f15b02c949d70f677e0ab20d23493f33ba47ef0524795) |
+| Fund demo wallet #2 — 2 tUSD8 | [`0x9437d2…f69232`](https://explorer-test.qday.info/tx/0x9437d2207d833461bdd54288aa89df7cdaae834512240dd5f5549b8384f69232) |
+| Register payee name `"arum"` (deployer) | [`0xc97af6…c7357c`](https://explorer-test.qday.info/tx/0xc97af604a531c7a74cf676b6ca69277fa7fe50074afa5228017b6abfa5c7357c) |
+| Split #1 created — 3 tUSD8, payee = wallet #2, deadline 10 Dec 2026 | [`0x4161ce…03785f`](https://explorer-test.qday.info/tx/0x4161ce114ebf9b4750743a3546e34cc57cd5eb6b50fa8e6a5381a89b0b03785f) |
+| Split #1 approve 2 tUSD8 | [`0xb36f26…dc7b80`](https://explorer-test.qday.info/tx/0xb36f26866b0d59a599c107f605b6bcefbd965efacc3f34f3f9404b1b2adc7b80) |
+| Split #1 contribute 2 tUSD8 (deployer) — 1 tUSD8 left for wallet #2 via the UI | [`0xd105f0…6951caf`](https://explorer-test.qday.info/tx/0xd105f021ae477503dbab3ee32eef79af57af5e15ef1efe6e460488acd6951caf) |
+| Split #2 created — 1 tUSD8, ~10-minute deadline (refund demo) | [`0x21f12d…ef17b72`](https://explorer-test.qday.info/tx/0x21f12dfdf4897e5bc4a299cb88648a8a8513e6530164a0826e355b564ef17b72) |
+| Split #2 approve 0.4 tUSD8 | [`0x8b2899…fbc524`](https://explorer-test.qday.info/tx/0x8b28995b747dadf1c58d8410a9fb7f9de88a7db72326e76c17cd5e9e9cfbc524) |
+| Split #2 contribute 0.4 tUSD8 (deployer) | [`0xf43ae5…83c703`](https://explorer-test.qday.info/tx/0xf43ae58eaad2bd63068548de333c6e186da0ab653f58c70ae85594b74983c703) |
+| Split #2 refund after deadline — 0.4 tUSD8 back to deployer, split `Expired` | [`0x241a1b…2359f9`](https://explorer-test.qday.info/tx/0x241a1b5a54241cb64c20eb458eab21346d602d3e2245ac414e074dda072359f9) |
 
 ## Run it locally
 
